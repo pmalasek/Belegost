@@ -1,25 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { campaigns, type Campaign, type CampaignId, type GenericAction, type GenericState } from './campaign'
+import { campaigns, type Campaign, type CampaignId, type GenericAction } from './campaign'
 import { normalize } from './engine'
 import { findPath, Minimap } from './Minimap'
+import { SaveModal } from './SaveModal'
+import {
+  CAMPAIGN_STORAGE_KEYS,
+  createExportJson,
+  deleteManualSlot,
+  isStorageAvailable,
+  loadAutoSave,
+  loadManualSaves,
+  parseImportJson,
+  parseMetaCommand,
+  roomNameFor,
+  saveAutoSave,
+  saveManualSlot,
+  type ManualSave,
+  type MetaCommand,
+  type SavedSlot,
+} from './saves'
 import { SceneCanvas, type Gag, type GagKind } from './SceneCanvas'
 import { sfx } from './sound'
 
 const PREFS_KEY = 'belegost-prefs-v1'
-
-type LogEntry = { id: number; prompt: string; text: string; kind?: 'info' | 'win' | 'hint' | 'warn' }
 
 type ActionRing = {
   id: string
   source: 'scene' | 'inline'
   x?: number
   y?: number
-}
-
-type SavedSlot = {
-  state: GenericState
-  undo: GenericState[]
-  log: LogEntry[]
 }
 
 type Prefs = {
@@ -40,24 +49,6 @@ function loadPrefs(): Prefs {
     }
   } catch {
     return { campaignId: 'belegost', crt: true, sound: true }
-  }
-}
-
-function loadSlot(campaign: Campaign<any>): SavedSlot {
-  try {
-    const raw = localStorage.getItem(campaign.storageKey)
-    if (!raw) return { state: campaign.start, undo: [], log: [] }
-    const parsed = JSON.parse(raw) as Partial<SavedSlot>
-    if (!parsed.state || !(parsed.state.room in campaign.rooms)) {
-      return { state: campaign.start, undo: [], log: [] }
-    }
-    return {
-      state: parsed.state,
-      undo: Array.isArray(parsed.undo) ? parsed.undo.slice(-40) : [],
-      log: Array.isArray(parsed.log) ? parsed.log.slice(-30) : [],
-    }
-  } catch {
-    return { state: campaign.start, undo: [], log: [] }
   }
 }
 
@@ -123,14 +114,25 @@ export function App() {
   const campaign = campaigns[campaignId]
 
   const [slots, setSlots] = useState<Record<CampaignId, SavedSlot>>(() => ({
-    prologue: loadSlot(campaigns.prologue),
-    belegost: loadSlot(campaigns.belegost),
+    prologue: loadAutoSave('prologue'),
+    belegost: loadAutoSave('belegost'),
   }))
+  const [manualSaves, setManualSaves] = useState<Record<CampaignId, Record<number, ManualSave>>>(() => ({
+    prologue: loadManualSaves('prologue'),
+    belegost: loadManualSaves('belegost'),
+  }))
+  const [storageOk, setStorageOk] = useState<boolean>(() => isStorageAvailable())
+  const [showSaves, setShowSaves] = useState<boolean>(false)
+  const [saveNotice, setSaveNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [msgSeq, setMsgSeq] = useState<number>(0)
+  const importInputRef = useRef<HTMLInputElement | null>(null)
 
   const slot = slots[campaignId]
   const state = slot.state
   const undo = slot.undo
   const log = slot.log
+  const currentManualSaves = manualSaves[campaignId]
+  const manualSaveCount = Object.keys(currentManualSaves).length
 
   const [entryFrom, setEntryFrom] = useState<string | null>(null)
   const [crt, setCrt] = useState<boolean>(initialPrefs.crt)
@@ -163,21 +165,11 @@ export function App() {
     }
   }, [campaignId, crt, sound])
 
-  // Persist current campaign save slot
+  // Persist current campaign autosave slot
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        campaign.storageKey,
-        JSON.stringify({
-          state: slot.state,
-          undo: slot.undo.slice(-40),
-          log: slot.log.slice(-30),
-        }),
-      )
-    } catch {
-      // ignore
-    }
-  }, [campaign.storageKey, slot])
+    const ok = saveAutoSave(campaignId, slot)
+    if (!ok && storageOk) setStorageOk(false)
+  }, [campaignId, slot, storageOk])
 
   useEffect(() => {
     if (!booting) return
@@ -202,11 +194,15 @@ export function App() {
       })
     }, 15)
     return () => window.clearInterval(timer)
-  }, [state.message, state.moves, campaignId])
+  }, [state.message, state.moves, campaignId, msgSeq])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (showSaves) {
+          setShowSaves(false)
+          return
+        }
         setRing(null)
         setHeldItem(null)
         if (booting) setBooting(false)
@@ -214,7 +210,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [booting])
+  }, [booting, showSaves])
 
   function triggerGag(kind: GagKind | null, ms = 2200) {
     if (!kind) return
@@ -373,15 +369,207 @@ export function App() {
     useItemOn(heldItem, id)
   }
 
+  function pushSystemMessage(promptText: string, text: string, kind: 'info' | 'win' | 'hint' | 'warn' = 'info') {
+    setRing(null)
+    setHeldItem(null)
+    updateSlot((curr) => ({
+      ...curr,
+      state: { ...curr.state, message: text },
+      log: [...curr.log.slice(-29), { id: nextIdRef.current++, prompt: promptText, text, kind }],
+    }))
+    setMsgSeq((n) => n + 1)
+  }
+
+  function handleSaveToSlot(slotIndex: number, label?: string, fromPrompt?: string) {
+    const res = saveManualSlot(campaignId, slotIndex, slot, label)
+    if (!res.ok) {
+      sfx('error', sound)
+      setSaveNotice({ kind: 'err', text: res.error })
+      if (fromPrompt) pushSystemMessage(fromPrompt, res.error, 'warn')
+      return
+    }
+    setManualSaves((all) => ({ ...all, [campaignId]: res.saves }))
+    const msg = `Pozice uložena do slotu ${slotIndex} („${res.save.label}“, tah ${res.save.moves}).`
+    sfx('load', sound)
+    setSaveNotice({ kind: 'ok', text: msg })
+    pushSystemMessage(fromPrompt || `Uložit → #${slotIndex}`, msg, 'win')
+  }
+
+  function handleLoadFromSlot(slotIndex: number, fromPrompt?: string) {
+    const saved = manualSaves[campaignId][slotIndex]
+    if (!saved) {
+      const filled = Object.keys(manualSaves[campaignId]).sort()
+      const hintText = filled.length ? ` Uložené sloty: ${filled.join(', ')}.` : ' Žádný ruční slot zatím není uložený.'
+      const msg = `Slot ${slotIndex} je prázdný.${hintText}`
+      sfx('error', sound)
+      setSaveNotice({ kind: 'err', text: msg })
+      if (fromPrompt) pushSystemMessage(fromPrompt, msg, 'warn')
+      return
+    }
+    const msg = `Pozice nahrána ze slotu ${slotIndex} („${saved.label}“, ${saved.roomName}, tah ${saved.moves}).`
+    setEntryFrom(null)
+    setRing(null)
+    setHeldItem(null)
+    setGag(null)
+    setBooting(false)
+    setShowSaves(false)
+    setSaveNotice(null)
+    setSlots((all) => ({
+      ...all,
+      [campaignId]: {
+        state: { ...saved.data.state, message: msg },
+        undo: [...saved.data.undo],
+        log: [
+          ...saved.data.log.slice(-29),
+          { id: nextIdRef.current++, prompt: fromPrompt || `Nahrát → #${slotIndex}`, text: msg, kind: 'win' },
+        ],
+      },
+    }))
+    setMsgSeq((n) => n + 1)
+    sfx('load', sound)
+  }
+
+  function handleDeleteSlot(slotIndex: number, fromPrompt?: string) {
+    if (!manualSaves[campaignId][slotIndex]) {
+      const msg = `Slot ${slotIndex} už je prázdný.`
+      sfx('error', sound)
+      setSaveNotice({ kind: 'err', text: msg })
+      if (fromPrompt) pushSystemMessage(fromPrompt, msg, 'warn')
+      return
+    }
+    const res = deleteManualSlot(campaignId, slotIndex)
+    setManualSaves((all) => ({ ...all, [campaignId]: res.saves }))
+    const msg = `Slot ${slotIndex} byl smazán.`
+    sfx('undo', sound)
+    setSaveNotice({ kind: 'ok', text: msg })
+    if (fromPrompt) pushSystemMessage(fromPrompt, msg, 'info')
+  }
+
+  function handleExportFile(label?: string, fromPrompt?: string) {
+    const { filename, content } = createExportJson(campaignId, slot, label)
+    try {
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const msg = `Pozice exportována do souboru ${filename}.`
+      sfx('load', sound)
+      setSaveNotice({ kind: 'ok', text: msg })
+      pushSystemMessage(fromPrompt || 'Export pozice', msg, 'win')
+    } catch {
+      const msg = 'Export do souboru se nepodařil.'
+      sfx('error', sound)
+      setSaveNotice({ kind: 'err', text: msg })
+      if (fromPrompt) pushSystemMessage(fromPrompt, msg, 'warn')
+    }
+  }
+
+  function handleTriggerImport() {
+    if (!importInputRef.current) return
+    importInputRef.current.value = ''
+    importInputRef.current.click()
+  }
+
+  async function handleImportFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const text = await file.text()
+      const res = parseImportJson(text)
+      if (!res.ok) {
+        sfx('error', sound)
+        setSaveNotice({ kind: 'err', text: res.error })
+        pushSystemMessage('Import pozice', `Import selhal: ${res.error}`, 'warn')
+        return
+      }
+      const targetId = res.campaignId
+      const targetRoomName = roomNameFor(targetId, res.data.state.room)
+      const campaignTitle = CAMPAIGN_STORAGE_KEYS[targetId].title
+      const labelPart = res.label ? `„${res.label}“, ` : ''
+      const msg = `Pozice importována (${campaignTitle} — ${labelPart}${targetRoomName}, tah ${res.data.state.moves}).`
+
+      setEntryFrom(null)
+      setRing(null)
+      setHeldItem(null)
+      setGag(null)
+      setBooting(false)
+      setShowSaves(false)
+      setSaveNotice(null)
+      setCampaignId(targetId)
+      setSlots((all) => ({
+        ...all,
+        [targetId]: {
+          state: { ...res.data.state, message: msg },
+          undo: [...res.data.undo],
+          log: [
+            ...res.data.log.slice(-29),
+            { id: nextIdRef.current++, prompt: `Import → ${file.name}`, text: msg, kind: 'win' },
+          ],
+        },
+      }))
+      setMsgSeq((n) => n + 1)
+      sfx('load', sound)
+    } catch {
+      const msg = 'Soubor se nepodařilo přečíst.'
+      sfx('error', sound)
+      setSaveNotice({ kind: 'err', text: msg })
+      pushSystemMessage('Import pozice', msg, 'warn')
+    }
+  }
+
+  function executeMetaCommand(meta: MetaCommand, rawPrompt: string) {
+    switch (meta.kind) {
+      case 'save':
+        handleSaveToSlot(meta.slot, meta.label, rawPrompt)
+        return
+      case 'load':
+        handleLoadFromSlot(meta.slot, rawPrompt)
+        return
+      case 'delete':
+        handleDeleteSlot(meta.slot, rawPrompt)
+        return
+      case 'menu':
+        setSaveNotice(null)
+        setShowSaves(true)
+        sfx('click', sound)
+        return
+      case 'export':
+        handleExportFile(undefined, rawPrompt)
+        return
+      case 'import':
+        handleTriggerImport()
+        sfx('click', sound)
+        return
+      case 'invalid':
+        sfx('error', sound)
+        pushSystemMessage(rawPrompt, meta.message, 'warn')
+        return
+    }
+  }
+
+  function runCommandText(trimmed: string) {
+    setCmdHistory((h) => [trimmed, ...h.filter((c) => c !== trimmed)].slice(0, 25))
+    setHistIdx(-1)
+    setInput('')
+    const meta = parseMetaCommand(trimmed)
+    if (meta) {
+      executeMetaCommand(meta, trimmed)
+      return
+    }
+    const action = campaign.parse(state, trimmed)
+    dispatch(action, trimmed)
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const trimmed = input.trim()
     if (!trimmed) return
-    const action = campaign.parse(state, trimmed)
-    setCmdHistory((h) => [trimmed, ...h.filter((c) => c !== trimmed)].slice(0, 25))
-    setHistIdx(-1)
-    setInput('')
-    dispatch(action, trimmed)
+    runCommandText(trimmed)
   }
 
   const suggestions = useMemo(() => {
@@ -473,6 +661,18 @@ export function App() {
             title="Vrátit se o tah zpět"
           >
             ↶ Zpět
+          </button>
+          <button
+            type="button"
+            className="tool-btn accent-save"
+            onClick={() => {
+              setSaveNotice(null)
+              setShowSaves(true)
+              sfx('click', sound)
+            }}
+            title="Uložit nebo nahrát pozici (sloty a export .json)"
+          >
+            Pozice{manualSaveCount > 0 ? ` (${manualSaveCount})` : ''}
           </button>
           <button
             type="button"
@@ -723,8 +923,7 @@ export function App() {
                     type="button"
                     className="suggest-chip"
                     onClick={() => {
-                      setInput('')
-                      dispatch(campaign.parse(state, s), s)
+                      runCommandText(s)
                     }}
                   >
                     {s}
@@ -761,6 +960,30 @@ export function App() {
           )}
         </section>
       </main>
+
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".json,application/json"
+        style={{ display: 'none' }}
+        onChange={handleImportFileChange}
+      />
+
+      {showSaves && (
+        <SaveModal
+          campaign={campaign}
+          state={state}
+          saves={currentManualSaves}
+          storageOk={storageOk}
+          notice={saveNotice}
+          onSaveSlot={(slotIdx, label) => handleSaveToSlot(slotIdx, label)}
+          onLoadSlot={(slotIdx) => handleLoadFromSlot(slotIdx)}
+          onDeleteSlot={(slotIdx) => handleDeleteSlot(slotIdx)}
+          onExportFile={(label) => handleExportFile(label)}
+          onTriggerImport={handleTriggerImport}
+          onClose={() => setShowSaves(false)}
+        />
+      )}
     </div>
   )
 }

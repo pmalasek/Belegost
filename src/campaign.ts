@@ -196,7 +196,7 @@ export const prologueCampaign: Campaign<PWorld.State> = {
       if (['guard', 'host', 'dragon', 'rooster', 'well'].includes(id)) list.push(`mluv ${name}`)
     }
     for (const id of s.items) list.push(`použij ${PWorld.objects[id][0].toLowerCase()}`)
-    list.push('sněz chléb', 'nápověda')
+    list.push('sněz chléb', 'nápověda', 'ulož 1', 'nahraj 1', 'pozice', 'export', 'import')
     return list
   },
   draw: prologueScene,
@@ -467,7 +467,7 @@ export const belegostCampaign: Campaign<BWorld.State> = {
       list.push(`prozkoumej ${name}`)
     }
     for (const id of s.items) list.push(`použij ${BWorld.objects[id][0].toLowerCase()}`)
-    list.push('nápověda')
+    list.push('nápověda', 'ulož 1', 'nahraj 1', 'pozice', 'export', 'import')
     return list
   },
   draw: belegostScene,
