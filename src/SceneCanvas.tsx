@@ -364,7 +364,17 @@ export function SceneCanvas({
         if (px >= x && px <= x + w && py >= y && py <= y + h) {
           // If a portable item sits right near the edge, prefer the item!
           const overlappingTarget = list.find(([id, [tx, ty, tw, th]]) => {
-            if (id === 'hero' || id === 'door' || id === 'gate' || id === 'trunk' || id === 'water' || id === 'pillar') return false
+            if (
+              id === 'hero' ||
+              id === 'door' ||
+              id === 'gate' ||
+              id === 'runeDoor' ||
+              id === 'portcullis' ||
+              id === 'trunk' ||
+              id === 'water' ||
+              id === 'pillar'
+            )
+              return false
             return px >= tx && px <= tx + tw && py >= ty && py <= ty + th
           })
           if (overlappingTarget) return { kind: 'target', id: overlappingTarget[0] }

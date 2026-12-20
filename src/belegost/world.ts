@@ -475,7 +475,7 @@ export const objects = {
   skullSurface: ['Lebka revizora', 'lebka kostra revizor', 'Bělavá lebka s vyrytým heslem „Vše proběhlo v souladu se směrnicí“. Zbytek kostry naznačuje drobný nesoulad v terénu.'],
   desk: ['Rozbitý pult', 'pult stul kniha evidence', 'Zborcený celní pult. Skřeti spálili nábytek i celníky, ale formuláře pro zdanění popela kupodivu přežily.'],
   strongbox: ['Železná pokladna', 'pokladna pokladnu pokladny truhla truhlu bedna schranka', 'Státní pokladna se zničeným zámkem. Úředně zapečetěná, prakticky jen čeká na dostatečně ostrý argument.'],
-  mound: ['Zasypaná jáma', 'jama hromada hlina kufr zaval', 'Čerstvě přihrnutý zához u starého jeřábu. Z hlíny vykukuje roh zrezivělé nářaďové bedny — holýma rukama to nevyhrabeš.'],
+  mound: ['Zasypaná jáma', 'jama jamu jamy jame jamou hromada hlina kufr zaval', 'Čerstvě přihrnutý zához u starého jeřábu. Z hlíny vykukuje roh zrezivělé nářaďové bedny — holýma rukama to nevyhrabeš.'],
   crane: ['Rozpadlý jeřáb', 'jerab kladka', 'Dřevěný jeřáb, který drží pohromadě už jen silou zvyku a tří zrezivělých hřebíků.'],
   pine: ['Statný smrk', 'smrk strom kmen', 'Rovný vysoký smrk. Přežil nájezd skřetů i dvě plánované těžby, ale na ostrou sekeru stačit nebude.'],
   ravine: ['Propastná trhlina', 'strz propast trhlina most', 'Hluboká trhlina ve skále. Přeskočit ji ve zbroji by znamenalo rychlý kariérní postup směrem dolů.'],
@@ -492,7 +492,7 @@ export const objects = {
   bunks: ['Skřetí palandy', 'palandy postele', 'Tři patra slámy, která už vyvinula vlastní primitivní civilizaci. Raději na nic nesahej.'],
   locker: ['Zatlučená skříň', 'skrin skrini skrinka bedna', 'Masivní trpasličí skříňka přibitá šesti hřeby. Na dvířkách skřeti napsali „ZABAVENO PRO POTŘEBY POSÁDKY – NEOTVÍRAT“.'],
   cauldron: ['Kotel s gulášem', 'kotel gulas polevka jidlo', 'Bublající šedá hmota. Voní jako rozpuštěná podrážka s bobkovým listem — skřeti tomu říkají „sváteční menu“.'],
-  blueprints: ['Plány šachet', 'plany mapy spisy regaly', 'Složka technických výkresů: „Naviják padací mříže v hlubinách je mimo provoz — skřeti odmontovali bronzové ozubené kolo a odnesli ho do kasáren. A průchod ke štolám hlídá závorář posedlý razítky.“'],
+  blueprints: ['Plány šachet', 'plany mapy spisy regaly', 'Složka technických výkresů: „Naviják padací mříže v hlubinách je mimo provoz — skřeti odmontovali bronzové ozubené kolo a odnesli ho do kasáren. Průchod ke štolám hlídá závorář posedlý razítky. Nouzový únik při závalu hlavní brány vede po podzemní řece severně od strážnice — nutno svázat vor z důlních trámů a lana.“'],
   pillar: ['Otloukaný pilíř', 'pilir sloup propast sraz', 'Kamenný sloup na samém okraji propasti. Na bocích má hluboké rýhy od lan těch, co slézali dolů — a mnohem míň rýh od těch, co lezli zpátky.'],
   statue: ['Bezhlavá socha', 'socha kral krale napis', 'Skřeti králi urazili hlavu, protože prý kazila výhled z tribun. Na podstavci přežil nápis: „Kdo vezme Alqualamír bez protizávaží, pozná trpasličí strop z velmi osobní vzdálenosti.“'],
   bones: ['Hromada kostí', 'kosti kostra kostlivec', 'Zbytky dobrodruha, který si zřejmě nepřečetl milník venku. Mezi žebry se matně leskne ocel.'],
@@ -521,10 +521,10 @@ export const objects = {
   reliquary: ['Vykradený relikviář', 'relikviar skrinka truhla', 'Prázdný kamenný relikviář. Zloděj uvnitř nechal lísteček: „Děkuji za spolupráci, příště prosím více zlata a méně pavouků.“'],
   debris: ['Hromada sutin', 'sutiny zaval kameni sut', 'Zborcené kamení a polámané výdřevy zatarasily průlez do katakomb. Mezi troskami trčí pár zdravých trámů.'],
   wraith: ['Přízrak výběrčího', 'prizrak prizraka prizrakovi prizrakem duch ducha vyberci vybercimu stin', 'Průsvitný trpasličí úředník s knihou pohledávek a červeným razítkem. Ani sto let po smrti nepolevil v pracovní kázni.'],
-  portcullis: ['Padací mříž', 'mriz brana vrata', 'Těžká železná mříž před mostem ke svatyni. Někdo ji spustil a zapomněl uvést úřední hodiny.'],
+  portcullis: ['Padací mříž', 'mriz mrize mrizi brana vrata', 'Těžká železná mříž před mostem ke svatyni. Někdo ji spustil a zapomněl uvést úřední hodiny.'],
   abyss: ['Temná hlubina', 'hlubina propast tma', 'Pod úzkým mostem hučí bezedná tma. Ideální místo, kam házet nesplněné volební sliby.'],
   pedestal: ['Vyvážený podstavec', 'podstavec oltar vaha', 'Stará páková váha zabudovaná do podlahy. Každý gram rozdílu uvolní pojistky ve stropě.'],
-  water: ['Podzemní řeka', 'reka voda proud vor', 'Ledová řeka mizící tunelem ke světlu. Bez bytelného voru je to jen expresní přeprava na onen svět.'],
+  water: ['Podzemní řeka', 'reka voda proud vor', 'Ledová řeka mizící tunelem ke světlu. Bez bytelného voru ze dřeva a pevného provazu je to jen expresní přeprava na onen svět.'],
   hero: ['Rytíř', 'rytir sebe ja hrdina', 'Ocelová přilba, otlučený kyrys a rozhodnutí vlézt do zaminovaného trpasličího města úplně sám. Lékař by tomu řekl diagnóza.'],
 } as const
 
@@ -856,7 +856,9 @@ export function description(s: State): string {
       return (
         'Vstupní klenba Belegostu čpí dýmem a levnou kořalkou. Před tebou leží [deadOrc:mrtvý skřet] — ten už volit nebude. Vedle něj trůní [barrel:sud lihu]' +
         (!wasTaken(s, 'rope') ? ' a na hřebíku visí [rope:konopné lano].' : '.') +
-        ' Na severu je okupační vrátnice, na východě strážnice.'
+        (has(s, 'gem')
+          ? ' Jižní hlavní bránu ven zavalil čerstvý sesuv skály — ven z hory vede už jen podzemní řeka severně od strážnice.'
+          : ' Na severu je okupační vrátnice, na východě strážnice.')
       )
     case 'guardhouse':
       return (
@@ -878,7 +880,7 @@ export function description(s: State): string {
         ? 'Na dravé [water:podzemní řece] se pohupuje tvůj svázaný vor. Tunel na severu ústí ven ke světlu!'
         : f.raftBeams
           ? 'U břehu [water:podzemní řeky] leží vyrovnané trámy, ještě je pevně svázat lanem.'
-          : 'Korytem se valí ledová [water:podzemní řeka] směrem na sever. V dálce prosvítá venkovní obloha.'
+          : 'Korytem se valí ledová [water:podzemní řeka] směrem na sever. V dálce prosvítá venkovní obloha — na hladinu se ale bez voru z dřevěných trámů a pevného lana neodvážíš.'
     case 'alchemy':
       return (
         'Podlaha křupe střepy křivulí. U stolu vysedává [alchemist:mrtvý alchymista], před ním leží [notes:ohořelý receptář]' +
@@ -901,7 +903,9 @@ export function description(s: State): string {
       return 'Vlhký archiv trpasličí správy. Police se prohýbají pod [blueprints:plány šachet] a století starými účty.'
     case 'chasm':
       return f.ropeTied
-        ? 'Nad hlubokou propastí stojí [pillar:otloukaný pilíř] s pevně uvázaným [rope:lanem]. Lze po něm slézt dolů do Velké síně.'
+        ? has(s, 'gem')
+          ? 'Nad hlubokou propastí stojí [pillar:otloukaný pilíř] s pevně uvázaným [rope:lanem]. Dolů do hlubin už se vracet nemusíš — a pevný kus provazu se při úniku přes řeku bude ještě hodit.'
+          : 'Nad hlubokou propastí stojí [pillar:otloukaný pilíř] s pevně uvázaným [rope:lanem]. Lze po něm slézt dolů do Velké síně.'
         : 'Chodbu usekla bezedná propast. Kdesi dole se rýsuje dlažba Velké síně. Na okraji drží jen [pillar:otloukaný pilíř].'
     case 'hall':
       return 'Katedrální ticho vypleněné Síně mrtvých králů. Uprostřed ční [statue:bezhlavá socha]. Chodby vedou na západ do kostnice, na sever do galerie run, na jih do důlních štol a na východ do temnoty hlubin.'

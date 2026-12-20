@@ -105,6 +105,8 @@ export function act(s: State, a: Action): State {
   switch (a.verb) {
     case 'go': {
       if (!exits(s).some(([, r]) => r === a.to)) return reply('Tudy cesta nevede. Stěny v Belegostu na kompromisy nevěří.')
+      if (a.to === 'mountain' && s.room === 'entry' && has(s, 'gem'))
+        return reply('Hlavní bránu ven zavalil sesuv skály! Z hroutícího se Belegostu se dostaneš jedině po podzemní řece severně od strážnice.')
       if (a.to === 'mountain' && !f.bridged)
         return reply('Strž je hluboká a zbroj těžká. Kombinace pro kratší životopis.')
       if (a.to === 'entry' && !f.gateOpen)
@@ -142,7 +144,7 @@ export function act(s: State, a: Action): State {
           return reply('Přízrak ti bez námahy zastoupí cestu: „Poplatek za vstup do svatyně nebyl uhrazen. Stříbrný obolus, prosím.“')
       }
       if (a.to === 'escape' && s.room === 'river') {
-        if (!f.raftReady) return reply('Ledový proud by tě v železe stáhl ke dnu dřív, než bys stihl litovat. Bez pevného voru ani krok.')
+        if (!f.raftReady) return reply('Ledový proud by tě v železe stáhl ke dnu dřív, než bys stihl litovat. Bez voru z dřevěných trámů a pevného lana ani krok.')
         if (!has(s, 'gem')) return reply('Vyplout z Belegostu s prázdnýma rukama? To by si i ta lebka v kostnici klepala na čelo.')
       }
       return reply('', {
@@ -329,7 +331,7 @@ export function act(s: State, a: Action): State {
       }
       return takeItem(
         'gem',
-        'Zvedáš Alqualamír. Podstavec se sotva zachvěl, ale kdesi hluboko ve skále zaduněla dlouhá prasklina. Belegost právě vyhlásil evakuaci.',
+        'Zvedáš Alqualamír. Podstavec se sotva zachvěl, ale v dálce u hlavní brány se s rachotem sesula skála. Belegost právě vyhlásil evakuaci — jediná cesta ven vede přes podzemní řeku severně od strážnice, ale v těžké zbroji to bez voru nepůjde.',
       )
     }
     return takeItem(id, `Sebral jsi: ${objects[id][0]}.`)
@@ -651,7 +653,7 @@ export function act(s: State, a: Action): State {
     )
   }
 
-  // 20. Catacomb: Silver Coin on Wraith!
+  // 20. Catacomb: Silver Coin on Wraith & enter through open Portcullis!
   if ((pair('silverCoin', 'wraith') || (id === 'silverCoin' && !on && s.room === 'catacomb')) && s.room === 'catacomb' && !f.wraithPaid) {
     return swapItem(
       'silverCoin',
@@ -659,6 +661,9 @@ export function act(s: State, a: Action): State {
       'Přízrak zachytí stříbrný obolus, odborně ho zváží v průsvitných prstech a přikývne: „Pravé stříbro. A dokonce bez ohryzaných okrajů. Račte zahynout dál, pane.“ Pak se rozplyne v šeru.',
       { wraithPaid: true },
     )
+  }
+  if (id === 'portcullis' && s.room === 'catacomb') {
+    return act(s, { verb: 'go', to: 'bridge' })
   }
 
   // 21. Vault: Golden Rod on Pedestal!
@@ -700,7 +705,7 @@ export function act(s: State, a: Action): State {
         { raftReady: true },
       )
     }
-    if (id === 'water') return reply('Černý proud teče ven ze skály, ale bez voru se do něj pustí jen člověk bez pudu sebezáchovy.')
+    if (id === 'water') return reply('Černý proud teče ven ze skály, ale bez voru z dřevěných trámů a pevného lana se do něj pustí jen člověk bez pudu sebezáchovy.')
   }
 
   // Climb trunk shortcut

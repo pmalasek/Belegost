@@ -295,7 +295,7 @@ export const belegostCampaign: Campaign<BWorld.State> = {
     const f = s.flags
     const pair = (x: string, y: string) => (a === x && b === y) || (a === y && b === x)
     if (pair('plain', 'mountain') && !f.bridged) return true
-    if (pair('mountain', 'entry') && !f.gateOpen) return true
+    if (pair('mountain', 'entry') && (!f.gateOpen || BWorld.has(s, 'gem'))) return true
     if (pair('cellar', 'chasm') && !f.orcDrunk) return true
     if (pair('chasm', 'hall') && !f.ropeTied) return true
     if (pair('gallery', 'treasury') && !f.runeOpen) return true
@@ -380,7 +380,6 @@ export const belegostCampaign: Campaign<BWorld.State> = {
       case 'anvil':
       case 'graffiti':
       case 'reliquary':
-      case 'portcullis':
       case 'abyss':
       case 'pedestal':
       case 'ravine':
@@ -423,6 +422,13 @@ export const belegostCampaign: Campaign<BWorld.State> = {
           : [{ verb: 'look', icon: '👁', label: 'Prozkoumat' }]
       case 'runeDoor':
         return f.runeOpen
+          ? [
+              { verb: 'use', icon: '▶', label: 'Vstoupit' },
+              { verb: 'look', icon: '👁', label: 'Prozkoumat' },
+            ]
+          : [{ verb: 'look', icon: '👁', label: 'Prozkoumat' }]
+      case 'portcullis':
+        return f.portcullisOpen && f.wraithPaid
           ? [
               { verb: 'use', icon: '▶', label: 'Vstoupit' },
               { verb: 'look', icon: '👁', label: 'Prozkoumat' },
@@ -489,7 +495,7 @@ export const belegostCampaign: Campaign<BWorld.State> = {
     if (from === 'crypt' && room === 'hall') return { x: 52, y: 118, facing: 1, walking: false }
     if (from === 'dark' && room === 'hall') return { x: 264, y: 118, facing: -1, walking: false }
     if (from === 'forge' && room === 'dark') return { x: 264, y: 118, facing: -1, walking: false }
-    if (from === 'vault' && room === 'catacomb') return { x: 214, y: 118, facing: -1, walking: false }
+    if ((from === 'bridge' || from === 'vault') && room === 'catacomb') return { x: 214, y: 118, facing: -1, walking: false }
     return { x: 76, y: 118, facing: 1, walking: false }
   },
   maxWalkX: (room) => {

@@ -92,7 +92,7 @@ export function sceneExits(s: State): SceneExitZone[] {
   }
   if (s.room === 'gallery') {
     add('south', 'hall', [0, 30, 32, 110], 'left', 16)
-    if (f.runeOpen) add('east', 'treasury', [218, 28, 54, 78], 'right', 244)
+    if (f.runeOpen) add('east', 'treasury', [218, 28, 102, 110], 'right', 244)
     return list
   }
   if (s.room === 'river') {
@@ -103,7 +103,7 @@ export function sceneExits(s: State): SceneExitZone[] {
   }
   if (s.room === 'catacomb') {
     add('up', 'rubble', [0, 30, 32, 110], 'left', 16)
-    if (f.portcullisOpen && f.wraithPaid) add('east', 'bridge', [220, 26, 56, 82], 'right', 248)
+    if (f.portcullisOpen && f.wraithPaid) add('east', 'bridge', [220, 26, 100, 110], 'right', 248)
     return list
   }
   if (s.room === 'chasm') {
@@ -135,6 +135,7 @@ export function sceneExits(s: State): SceneExitZone[] {
   }
   if (ex.south) {
     const blocked =
+      (s.room === 'entry' && ex.south === 'mountain' && has(s, 'gem')) ||
       (s.room === 'checkpoint' && ex.south === 'web' && !f.passAccepted) ||
       (s.room === 'dark' && ex.south === 'rubble' && !f.trollGone) ||
       (s.room === 'forge' && ex.south === 'cells' && !f.trollGone)

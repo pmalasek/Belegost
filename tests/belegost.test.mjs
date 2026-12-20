@@ -218,3 +218,25 @@ test('suspicious orc refuses raw alcohol and two-tier hints work', () => {
   const h2 = act(h1, { verb: 'hint' })
   assert.notEqual(h1.message, h2.message)
 })
+
+test('open portcullis in catacomb lets player enter bridge once wraith is paid', () => {
+  const base = { ...start, room: 'catacomb', seen: ['catacomb'], flags: { ...start.flags, portcullisOpen: true } }
+  const blocked = act(base, { verb: 'use', id: 'portcullis' })
+  assert.equal(blocked.room, 'catacomb')
+  assert.match(blocked.message, /obolus/)
+
+  const open = { ...base, flags: { ...base.flags, wraithPaid: true } }
+  const entered = act(open, { verb: 'use', id: 'portcullis' })
+  assert.equal(entered.room, 'bridge')
+})
+
+test('carrying Alqualamír seals main gate and guides escape via underground river, and accusative jámu works', () => {
+  const atEntry = { ...start, room: 'entry', seen: ['entry'], items: ['gem'], flags: { ...start.flags, bridged: true, gateOpen: true } }
+  const blocked = act(atEntry, { verb: 'go', to: 'mountain' })
+  assert.equal(blocked.room, 'entry')
+  assert.match(blocked.message, /podzemní řece/)
+
+  const atQuarry = { ...start, room: 'quarry', seen: ['quarry'], items: ['shovel'] }
+  const dug = act(atQuarry, parse(atQuarry, 'vykop jámu lopatou'))
+  assert.equal(dug.flags.moundDug, true)
+})
