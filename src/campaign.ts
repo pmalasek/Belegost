@@ -62,6 +62,7 @@ export type Campaign<S extends GenericState = GenericState> = {
   layers: { id: string; label: string }[]
   start: S
   victoryRoom: string
+  isVictory: (s: S) => boolean
   rooms: Record<string, MapNode>
   roomName: (room: string) => string
   objectName: (id: string) => string
@@ -96,24 +97,25 @@ export function directionLabel(dir: string): string {
   return dirNames[dir] ?? dir
 }
 
-// === PROLOGUE CAMPAIGN (Noční směna) ===
-const prologueRooms: Record<string, MapNode> = {
-  gate: { id: 'gate', name: PWorld.rooms.gate.name, short: 'Brána', layer: 'main', x: 61, y: 49, exits: { ...PWorld.rooms.gate.exits } },
-  well: { id: 'well', name: PWorld.rooms.well.name, short: 'Studna', layer: 'main', x: 18, y: 68, exits: { ...PWorld.rooms.well.exits } },
-  pub: { id: 'pub', name: PWorld.rooms.pub.name, short: 'Hostinec', layer: 'main', x: 105, y: 68, exits: { ...PWorld.rooms.pub.exits } },
-  yard: { id: 'yard', name: PWorld.rooms.yard.name, short: 'Nádvoří', layer: 'main', x: 61, y: 14, exits: { ...PWorld.rooms.yard.exits } },
-}
+// === PROLOGUE CAMPAIGN (Noční směna — rozšířená edice) ===
+const prologueRooms: Record<string, MapNode> = Object.fromEntries(
+  (Object.entries(PWorld.rooms) as [PWorld.Room, (typeof PWorld.rooms)[PWorld.Room]][]).map(([id, r]) => [
+    id,
+    { id, name: r.name, short: r.short, layer: 'main', x: r.x, y: r.y, exits: { ...r.exits } },
+  ]),
+)
 
 export const prologueCampaign: Campaign<PWorld.State> = {
   id: 'prologue',
   title: 'Prolog: Noční směna',
-  subtitle: '4 lokace • rozehřívačka',
-  storageKey: 'belegost-nocni-smena-v1',
+  subtitle: '9 lokací • rozšířený prolog',
+  storageKey: 'belegost-nocni-smena-v2',
   bootTitle: 'Bytes: NOČNÍ SMĚNA',
-  mapSize: [124, 92],
-  layers: [{ id: 'main', label: 'Mapa' }],
+  mapSize: [222, 132],
+  layers: [{ id: 'main', label: 'Podhradí' }],
   start: PWorld.start,
   victoryRoom: 'yard',
+  isVictory: (s) => s.flags.won,
   rooms: prologueRooms,
   roomName: (r) => PWorld.rooms[r as PWorld.Room]?.name ?? r,
   objectName: (id) => PWorld.objects[id as PWorld.Thing]?.[0] ?? id,
@@ -121,18 +123,27 @@ export const prologueCampaign: Campaign<PWorld.State> = {
   description: PWorld.description,
   visible: PWorld.visible,
   exits: PEngine.exits,
-  isEdgeLocked: (s, a, b) => (a === 'yard' || b === 'yard') && !s.open,
+  isEdgeLocked: (s, a, b) => ((a === 'gate' && b === 'yard') || (a === 'yard' && b === 'gate')) && !s.open,
   act: (s, a) => {
     if (a.verb === 'wait') return PEngine.act(s, { verb: 'around' })
     return PEngine.act(s, a as PEngine.Action)
   },
   parse: (s, input) => PEngine.parse(s, input) as GenericAction,
   logicalActions: (s, id) => {
+    const f = s.flags
     switch (id as PWorld.Thing) {
       case 'sign':
         return [{ verb: 'look', icon: '👁', label: 'Přečíst' }]
       case 'hero':
         return [{ verb: 'look', icon: '👁', label: 'Prozkoumat' }]
+      case 'crank':
+      case 'hat':
+      case 'cloth':
+      case 'tea':
+        return [
+          { verb: 'take', icon: '✋', label: 'Vzít' },
+          { verb: 'look', icon: '👁', label: 'Prozkoumat' },
+        ]
       case 'door':
         return s.open
           ? [
@@ -157,7 +168,7 @@ export const prologueCampaign: Campaign<PWorld.State> = {
         return [
           { verb: 'look', icon: '👁', label: 'Prozkoumat' },
           { verb: 'talk', icon: '💬', label: 'Zavolat' },
-          { verb: 'use', icon: '✋', label: 'Vytáhnout vědro' },
+          { verb: 'use', icon: '✋', label: f.wellFixed ? 'Vytáhnout vědro' : 'Zkusit rumpál' },
         ]
       case 'rooster':
         return [
@@ -166,19 +177,49 @@ export const prologueCampaign: Campaign<PWorld.State> = {
           { verb: 'take', icon: '✋', label: 'Chytit' },
         ]
       case 'host':
+      case 'cat':
+      case 'scarecrow':
+      case 'crows':
+      case 'rat':
+      case 'miller':
+      case 'dragon':
         return [
-          { verb: 'look', icon: '👁', label: 'Prozkoumat' },
           { verb: 'talk', icon: '💬', label: 'Mluvit' },
+          { verb: 'look', icon: '👁', label: 'Prozkoumat' },
         ]
-      case 'sun':
+      case 'dirtySun':
         return [
           { verb: 'look', icon: '👁', label: 'Prozkoumat' },
           { verb: 'take', icon: '✋', label: 'Sundat' },
         ]
-      case 'dragon':
+      case 'jar':
+        return f.jarOpened
+          ? [{ verb: 'look', icon: '👁', label: 'Prozkoumat' }]
+          : [
+              { verb: 'use', icon: '✋', label: 'Otevřít' },
+              { verb: 'look', icon: '👁', label: 'Prozkoumat' },
+            ]
+      case 'wheel':
+        return [
+          { verb: 'use', icon: '⚙', label: f.millFixed ? 'Semlít' : 'Uvolnit kolo' },
+          { verb: 'look', icon: '👁', label: 'Prozkoumat' },
+        ]
+      case 'cauldron':
         return [
           { verb: 'look', icon: '👁', label: 'Prozkoumat' },
-          { verb: 'talk', icon: '💬', label: 'Popovídat' },
+          { verb: 'use', icon: '⚗', label: 'Zamíchat' },
+        ]
+      case 'logbook':
+        return f.signed
+          ? [{ verb: 'look', icon: '👁', label: 'Prozkoumat' }]
+          : [
+              { verb: 'use', icon: '✒', label: 'Podepsat' },
+              { verb: 'look', icon: '👁', label: 'Prozkoumat' },
+            ]
+      case 'bell':
+        return [
+          { verb: 'use', icon: '🔔', label: 'Zazvonit' },
+          { verb: 'look', icon: '👁', label: 'Prozkoumat' },
         ]
       default:
         return [
@@ -193,7 +234,8 @@ export const prologueCampaign: Campaign<PWorld.State> = {
     for (const id of PWorld.visible(s)) {
       const name = PWorld.objects[id][0].toLowerCase()
       list.push(`prozkoumej ${name}`)
-      if (['guard', 'host', 'dragon', 'rooster', 'well'].includes(id)) list.push(`mluv ${name}`)
+      if (['guard', 'host', 'dragon', 'rooster', 'well', 'cat', 'scarecrow', 'rat', 'miller'].includes(id))
+        list.push(`mluv ${name}`)
     }
     for (const id of s.items) list.push(`použij ${PWorld.objects[id][0].toLowerCase()}`)
     list.push('sněz chléb', 'nápověda', 'ulož 1', 'nahraj 1', 'pozice', 'export', 'import')
@@ -220,11 +262,32 @@ export const prologueCampaign: Campaign<PWorld.State> = {
         return list
       }
       case 'well':
-        return [{ dir: 'east', to: 'gate', box: [286, 28, 34, 112], arrow: 'right', walkToX: 304, label: PWorld.rooms.gate.name }]
+        return [
+          { dir: 'east', to: 'gate', box: [286, 28, 34, 112], arrow: 'right', walkToX: 304, label: PWorld.rooms.gate.name },
+          { dir: 'north', to: 'hut', box: [108, 10, 84, 30], arrow: 'up', walkToX: 148, label: PWorld.rooms.hut.name },
+          { dir: 'south', to: 'field', box: [110, 120, 96, 20], arrow: 'down', walkToX: 156, label: PWorld.rooms.field.name },
+        ]
+      case 'hut':
+        return [{ dir: 'south', to: 'well', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.well.name }]
+      case 'field':
+        return [{ dir: 'north', to: 'well', box: [108, 10, 88, 30], arrow: 'up', walkToX: 148, label: PWorld.rooms.well.name }]
       case 'pub':
-        return [{ dir: 'west', to: 'gate', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.gate.name }]
+        return [
+          { dir: 'west', to: 'gate', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.gate.name },
+          { dir: 'east', to: 'mill', box: [288, 28, 32, 112], arrow: 'right', walkToX: 304, label: PWorld.rooms.mill.name },
+          { dir: 'down', to: 'cellar', box: [112, 120, 94, 20], arrow: 'down', walkToX: 158, label: PWorld.rooms.cellar.name },
+        ]
+      case 'cellar':
+        return [{ dir: 'up', to: 'pub', box: [12, 22, 66, 76], arrow: 'up', walkToX: 46, label: PWorld.rooms.pub.name }]
+      case 'mill':
+        return [{ dir: 'west', to: 'pub', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.pub.name }]
       case 'yard':
-        return [{ dir: 'south', to: 'gate', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.gate.name }]
+        return [
+          { dir: 'south', to: 'gate', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.gate.name },
+          { dir: 'up', to: 'tower', box: [60, 44, 58, 56], arrow: 'up', walkToX: 88, label: PWorld.rooms.tower.name },
+        ]
+      case 'tower':
+        return [{ dir: 'down', to: 'yard', box: [0, 28, 32, 112], arrow: 'left', walkToX: 16, label: PWorld.rooms.yard.name }]
     }
   },
   spawnPose: (room, from) => {
@@ -233,22 +296,43 @@ export const prologueCampaign: Campaign<PWorld.State> = {
       if (from === 'pub') return { x: 266, y: 120, facing: -1, walking: false }
       if (from === 'yard') return { x: 226, y: 114, facing: -1, walking: false }
     }
-    if (room === 'well' && from === 'gate') return { x: 268, y: 119, facing: -1, walking: false }
-    if (room === 'pub' && from === 'gate') return { x: 52, y: 118, facing: 1, walking: false }
-    if (room === 'yard' && from === 'gate') return { x: 64, y: 118, facing: 1, walking: false }
+    if (room === 'well') {
+      if (from === 'gate') return { x: 268, y: 119, facing: -1, walking: false }
+      if (from === 'hut') return { x: 126, y: 114, facing: 1, walking: false }
+      if (from === 'field') return { x: 126, y: 122, facing: 1, walking: false }
+    }
+    if (room === 'pub') {
+      if (from === 'gate') return { x: 52, y: 118, facing: 1, walking: false }
+      if (from === 'mill') return { x: 126, y: 118, facing: -1, walking: false }
+      if (from === 'cellar') return { x: 112, y: 120, facing: 1, walking: false }
+    }
+    if (room === 'yard') {
+      if (from === 'gate') return { x: 64, y: 118, facing: 1, walking: false }
+      if (from === 'tower') return { x: 88, y: 114, facing: 1, walking: false }
+    }
+    if (room === 'hut' || room === 'field' || room === 'mill' || room === 'cellar' || room === 'tower') {
+      return { x: 76, y: 118, facing: 1, walking: false }
+    }
     return { ...defaultPose }
   },
-  maxWalkX: (room) => (room === 'pub' ? 132 : room === 'yard' ? 156 : 292),
+  maxWalkX: (room) => {
+    if (room === 'pub') return 132
+    if (room === 'yard') return 156
+    if (room === 'mill') return 188
+    if (room === 'hut') return 196
+    return 292
+  },
   icon: (id) => prologueIcon(id as PWorld.Thing),
   classifyOutcome: (prev, next, action) => {
     const traded = prev.items.join(',') !== next.items.join(',')
+    const flagProgress = JSON.stringify(prev.flags) !== JSON.stringify(next.flags)
     const unlocked = !prev.open && next.open
     const moved = prev.room !== next.room
-    const won = next.room === 'yard' && prev.room !== 'yard'
-    if (won) return { gag: 'victory', gagMs: 5000, sfx: 'victory', logKind: 'win' }
+    const won = !prev.flags.won && next.flags.won
+    if (won) return { gag: 'victory', gagMs: 5500, sfx: 'victory', logKind: 'win' }
     if (unlocked) return { gag: 'crow', gagMs: 3200, sfx: 'crow', logKind: 'win' }
-    if (traded) return { gag: 'trade', gagMs: 2200, sfx: 'trade', logKind: 'win' }
-    if (action.verb === 'eat' || (action.verb === 'use' && action.id === 'bread' && action.on === 'hero'))
+    if (traded || flagProgress) return { gag: 'trade', gagMs: 2200, sfx: 'trade', logKind: 'win' }
+    if (action.verb === 'eat' || (action.verb === 'use' && (action.id === 'bread' || action.id === 'crumbs') && action.on === 'hero'))
       return { gag: 'eat', gagMs: 2200, sfx: 'error', logKind: 'warn' }
     if (action.verb === 'go' && action.to === 'yard' && !prev.open)
       return { gag: 'locked', gagMs: 2200, sfx: 'error', logKind: 'warn' }
@@ -284,6 +368,7 @@ export const belegostCampaign: Campaign<BWorld.State> = {
   ],
   start: BWorld.start,
   victoryRoom: 'escape',
+  isVictory: (s) => s.room === 'escape',
   rooms: belegostRooms,
   roomName: (r) => BWorld.rooms[r as BWorld.Room]?.name ?? r,
   objectName: (id) => BWorld.objects[id as BWorld.Thing]?.[0] ?? id,

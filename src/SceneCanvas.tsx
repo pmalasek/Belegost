@@ -343,25 +343,27 @@ export function SceneCanvas({
     }
   }
 
-  function inspectPoint(px: number, py: number): HoverInfo {
+  function inspectPoint(px: number, py: number, pad = 0): HoverInfo {
     const exitsList = campaign.sceneExits(state)
     const list = campaign.activeTargets(state, poseRef.current)
+    const hitBox = (x: number, y: number, w: number, h: number, p: number) =>
+      px >= x - p && px <= x + w + p && py >= y - p && py <= y + h + p
 
     // When holding an item, prefer targets first (so you can use items on locked gates / water / pillars!)
     if (heldItem) {
       for (let i = list.length - 1; i >= 0; i--) {
         const [id, [x, y, w, h]] = list[i]
-        if (px >= x && px <= x + w && py >= y && py <= y + h) return { kind: 'target', id }
+        if (hitBox(x, y, w, h, pad)) return { kind: 'target', id }
       }
       for (const ex of exitsList) {
         const [x, y, w, h] = ex.box
-        if (px >= x && px <= x + w && py >= y && py <= y + h) return { kind: 'exit', exit: ex }
+        if (hitBox(x, y, w, h, pad)) return { kind: 'exit', exit: ex }
       }
     } else {
       // Check non-hero targets first unless inside a direct exit zone (edge / open doorway / climb)
       for (const ex of exitsList) {
         const [x, y, w, h] = ex.box
-        if (px >= x && px <= x + w && py >= y && py <= y + h) {
+        if (hitBox(x, y, w, h, pad)) {
           // If a portable item sits right near the edge, prefer the item!
           const overlappingTarget = list.find(([id, [tx, ty, tw, th]]) => {
             if (
@@ -375,7 +377,7 @@ export function SceneCanvas({
               id === 'pillar'
             )
               return false
-            return px >= tx && px <= tx + tw && py >= ty && py <= ty + th
+            return hitBox(tx, ty, tw, th, pad)
           })
           if (overlappingTarget) return { kind: 'target', id: overlappingTarget[0] }
           return { kind: 'exit', exit: ex }
@@ -383,11 +385,11 @@ export function SceneCanvas({
       }
       for (let i = list.length - 1; i >= 0; i--) {
         const [id, [x, y, w, h]] = list[i]
-        if (px >= x && px <= x + w && py >= y && py <= y + h) return { kind: 'target', id }
+        if (hitBox(x, y, w, h, pad)) return { kind: 'target', id }
       }
     }
 
-    if (py >= 86 && state.room !== campaign.victoryRoom) return { kind: 'ground', x: px, y: py }
+    if (py >= 86 && !campaign.isVictory(state)) return { kind: 'ground', x: px, y: py }
     return null
   }
 
@@ -395,17 +397,33 @@ export function SceneCanvas({
     walkRef.current = { x, y, onArrive }
   }
 
-  function handleMove(e: React.MouseEvent<HTMLCanvasElement>) {
+  const lastPointerTypeRef = useRef<string>('mouse')
+
+  function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    lastPointerTypeRef.current = e.pointerType
+    if (e.pointerType !== 'mouse') return
     const pt = toSceneCoords(e.clientX, e.clientY)
     if (!pt) return
     setPointer({ x: pt.rx, y: pt.ry })
     setHover(inspectPoint(pt.px, pt.py))
   }
 
+  function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    lastPointerTypeRef.current = e.pointerType
+    if (e.pointerType !== 'mouse') {
+      setPointer(null)
+      setHover(null)
+    }
+  }
+
   function handleLeftClick(e: React.MouseEvent<HTMLCanvasElement>) {
     const pt = toSceneCoords(e.clientX, e.clientY)
     if (!pt) return
-    const info = inspectPoint(pt.px, pt.py)
+    const exact = inspectPoint(pt.px, pt.py, 0)
+    const info =
+      lastPointerTypeRef.current !== 'mouse' && (!exact || exact.kind === 'ground')
+        ? inspectPoint(pt.px, pt.py, 8) ?? exact
+        : exact
 
     if (info?.kind === 'exit') {
       if (heldItem) onCancelHeld()
@@ -439,7 +457,7 @@ export function SceneCanvas({
       onCancelHeld()
       return
     }
-    if (state.room === campaign.victoryRoom) return
+    if (campaign.isVictory(state)) return
     const dest = clampGround(pt.px, Math.max(pt.py, 112))
     clickMarkerRef.current = { x: dest.x, y: dest.y, until: performance.now() + 450 }
     onGroundClick()
@@ -487,12 +505,12 @@ export function SceneCanvas({
     }
   }
 
-  let sentence = 'Klikni na zem pro chůzi, na šipku pro odchod, nebo na objekt.'
+  let sentence = 'Ťukni nebo klikni na zem pro chůzi, na šipku pro odchod, nebo na objekt.'
   if (heldItem) {
     if (hover?.kind === 'target') {
       sentence = `Použít ${campaign.objectName(heldItem)} na: ${campaign.objectName(hover.id)}`
     } else {
-      sentence = `Držíš ${campaign.objectName(heldItem)} — klikni na cíl (pravé tlačítko odloží)`
+      sentence = `Držíš ${campaign.objectName(heldItem)} — ťukni na cíl v obraze, v textu nebo v batohu`
     }
   } else if (hover?.kind === 'exit') {
     const arrowChar =
@@ -528,8 +546,9 @@ export function SceneCanvas({
           width={W}
           height={H}
           className={`scene-canvas ${cursorClass}`}
-          onMouseMove={handleMove}
-          onMouseLeave={() => {
+          onPointerMove={handlePointerMove}
+          onPointerDown={handlePointerDown}
+          onPointerLeave={() => {
             setHover(null)
             setPointer(null)
           }}

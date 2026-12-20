@@ -36,10 +36,29 @@ input {
   color: inherit;
 }
 
+button,
+.scene-canvas,
+.minimap-svg,
+.response-box {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scene-canvas,
+.inv-slot,
+.tool-btn,
+.chapter-btn,
+.layer-tab {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .app-shell {
-  max-width: 920px;
+  width: 100%;
+  max-width: 1760px;
   margin: 0 auto;
-  padding: 14px 16px 26px;
+  padding: 12px 18px 20px;
 }
 
 /* Header */
@@ -152,11 +171,35 @@ input {
   color: var(--cyan);
 }
 
-/* Adventure main column */
+/* Adventure main workspace — wide 2-column cockpit on desktop */
 .adventure-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(340px, 440px);
+  gap: 14px;
+  align-items: start;
+}
+
+.stage-col {
   display: flex;
   flex-direction: column;
   gap: 11px;
+  min-width: 0;
+}
+
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  position: sticky;
+  top: 12px;
+}
+
+@media (min-width: 1480px) {
+  .adventure-frame {
+    grid-template-columns: minmax(0, 1.95fr) minmax(390px, 500px);
+    gap: 16px;
+  }
 }
 
 .panel {
@@ -673,18 +716,46 @@ input {
   filter: brightness(1.08);
 }
 
-/* Bottom Adventure Dock: Inventory + Automapa */
-.dock-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 11px;
-  align-items: stretch;
+/* Sidebar / Dock: Inventory + Automapa */
+.held-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 9px;
+  padding: 8px 10px;
+  background: rgba(255, 207, 86, 0.09);
+  border: 1px solid rgba(255, 207, 86, 0.55);
+  border-radius: 5px;
+}
+
+.held-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #fff4c9;
+}
+
+.held-bar-info strong {
+  color: var(--gold);
+}
+
+.held-bar-icon {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.held-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .inv-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
 }
 
 .inv-slot {
@@ -693,8 +764,8 @@ input {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-width: 96px;
-  padding: 9px 10px;
+  min-width: 0;
+  padding: 8px 8px;
   background: var(--bg-elev);
   border: 2px solid var(--border);
   border-radius: 6px;
@@ -1269,13 +1340,54 @@ input {
   color: var(--gold);
 }
 
-@media (max-width: 720px) {
-  .dock-row {
-    grid-template-columns: 1fr;
+@media (max-width: 1059px) {
+  .adventure-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .side-col {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 11px;
+    align-items: start;
+  }
+}
+
+@media (pointer: coarse) {
+  .tool-btn,
+  .chapter-btn,
+  .mini-btn,
+  .ring-btn,
+  .save-btn,
+  .cmd-send,
+  .cmd-log-btn,
+  .layer-tab {
+    min-height: 36px;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 
   .inv-slot {
-    flex: 1 1 84px;
+    min-height: 76px;
+    padding: 10px 8px;
+  }
+
+  .cmd-input,
+  .save-label-input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    padding: 10px 10px 18px;
+  }
+
+  .side-col {
+    grid-template-columns: 1fr;
   }
 
   .save-slot-row {

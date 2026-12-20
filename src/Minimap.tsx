@@ -104,7 +104,7 @@ export function Minimap({ campaign, state, onTravelPath }: Props) {
           const isCurrent = state.room === r.id
           const isSeen = seen.has(r.id)
           const isPortal = isSeen && crossLayerNodes.has(r.id)
-          const canClick = !isCurrent && state.room !== campaign.victoryRoom
+          const canClick = !isCurrent && !campaign.isVictory(state)
           const label = isSeen ? r.short : '?'
           const labelAbove = r.y < 30
 
@@ -136,6 +136,7 @@ export function Minimap({ campaign, state, onTravelPath }: Props) {
                 {isPortal ? ' (přechod do jiné vrstvy)' : ''}
                 {canClick ? ' — klikni pro rychlý přesun' : ' (jsi tady)'}
               </title>
+              {canClick && <circle cx={r.x} cy={r.y} r={half + 8} fill="transparent" />}
               {isCurrent && <circle cx={r.x} cy={r.y} r={half + 4} className="map-pulse" />}
               <rect x={r.x - half} y={r.y - half} width={boxSize} height={boxSize} rx="2" className="map-box" />
               {isCurrent && <rect x={r.x - 2.5} y={r.y - 2.5} width="5" height="5" className="map-dot" />}

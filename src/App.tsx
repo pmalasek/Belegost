@@ -269,7 +269,7 @@ export function App() {
     if (curr.room !== prev.room) setEntryFrom(lastRoom)
     const dest = path[path.length - 1]
     const blocked = curr.room !== dest
-    const won = curr.room === campaign.victoryRoom && prev.room !== campaign.victoryRoom
+    const won = campaign.isVictory(curr) && !campaign.isVictory(prev)
 
     if (won) {
       triggerGag('victory', 5500)
@@ -607,7 +607,7 @@ export function App() {
     () => parseDescription(campaign.description(state), (id) => campaign.objectName(id) !== id),
     [campaign, state],
   )
-  const isVictory = state.room === campaign.victoryRoom
+  const isVictory = campaign.isVictory(state)
   const shownMessage = state.message.slice(0, typedLen)
 
   return (
@@ -712,139 +712,249 @@ export function App() {
       </header>
 
       <main className="adventure-frame">
-        <div className="scene-wrap">
-          <SceneCanvas
-            campaign={campaign}
-            state={state}
-            entryFrom={entryFrom}
-            gag={gag}
-            heldItem={heldItem}
-            crt={crt}
-            booting={booting}
-            onSkipBoot={() => setBooting(false)}
-            onTargetLeftClick={(id, anchor) => handleTargetLeftClick(id, 'scene', anchor)}
-            onTargetRightClick={handleTargetRightClick}
-            onDropItemOnTarget={useItemOn}
-            onExitClick={(to) => dispatch({ verb: 'go', to })}
-            onGroundClick={() => {
-              setRing(null)
-              sfx('step', sound)
-            }}
-            onCancelHeld={() => {
-              setHeldItem(null)
-              sfx('click', sound)
-            }}
-          />
-
-          {ring && ring.source === 'scene' && (
-            <div
-              className="action-ring"
-              style={{
-                left: `${Math.min(Math.max(ring.x ?? 200, 108), 720)}px`,
-                top: `${Math.min(Math.max((ring.y ?? 100) - 12, 26), 270)}px`,
+        <div className="stage-col">
+          <div className="scene-wrap">
+            <SceneCanvas
+              campaign={campaign}
+              state={state}
+              entryFrom={entryFrom}
+              gag={gag}
+              heldItem={heldItem}
+              crt={crt}
+              booting={booting}
+              onSkipBoot={() => setBooting(false)}
+              onTargetLeftClick={(id, anchor) => handleTargetLeftClick(id, 'scene', anchor)}
+              onTargetRightClick={handleTargetRightClick}
+              onDropItemOnTarget={useItemOn}
+              onExitClick={(to) => dispatch({ verb: 'go', to })}
+              onGroundClick={() => {
+                setRing(null)
+                sfx('step', sound)
               }}
-            >
-              <div className="ring-title">{campaign.objectName(ring.id)}</div>
-              <div className="ring-buttons">
+              onCancelHeld={() => {
+                setHeldItem(null)
+                sfx('click', sound)
+              }}
+            />
+
+            {ring && ring.source === 'scene' && (
+              <div
+                className="action-ring"
+                style={{
+                  left: `clamp(108px, ${ring.x ?? 200}px, calc(100% - 120px))`,
+                  top: `clamp(26px, ${(ring.y ?? 100) - 12}px, calc(100% - 76px))`,
+                }}
+              >
+                <div className="ring-title">{campaign.objectName(ring.id)}</div>
+                <div className="ring-buttons">
+                  {campaign.logicalActions(state, ring.id).map((opt) => (
+                    <button
+                      key={opt.verb}
+                      type="button"
+                      className="ring-btn"
+                      onClick={() => dispatch({ verb: opt.verb, id: ring.id })}
+                    >
+                      <span className="ring-ico">{opt.icon}</span>
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <article className="panel story-panel">
+            <p className="room-desc">
+              {descParts.map((part, i) =>
+                part.type === 'text' ? (
+                  <span key={i}>{part.value}</span>
+                ) : (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`inline-thing ${ring?.id === part.id && ring.source === 'inline' ? 'selected' : ''}`}
+                    onClick={() => handleTargetLeftClick(part.id, 'inline')}
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      handleTargetRightClick(part.id)
+                    }}
+                  >
+                    {part.label}
+                  </button>
+                ),
+              )}
+            </p>
+
+            {ring && ring.source === 'inline' && (
+              <div className="inline-menu">
+                <span className="inline-menu-title">{campaign.objectName(ring.id)}:</span>
                 {campaign.logicalActions(state, ring.id).map((opt) => (
                   <button
                     key={opt.verb}
                     type="button"
-                    className="ring-btn"
+                    className="mini-btn"
                     onClick={() => dispatch({ verb: opt.verb, id: ring.id })}
                   >
-                    <span className="ring-ico">{opt.icon}</span>
-                    <span>{opt.label}</span>
+                    {opt.icon} {opt.label}
                   </button>
                 ))}
+                <button type="button" className="mini-btn ghost" onClick={() => setRing(null)}>
+                  ×
+                </button>
               </div>
-            </div>
-          )}
+            )}
+
+            {state.message && (
+              <div
+                className={`response-box ${isVictory ? 'is-win' : ''}`}
+                onClick={() => setTypedLen(state.message.length)}
+                title="Kliknutím zobrazíš celý text okamžitě"
+              >
+                <span className="response-caret">▸</span>
+                <span>
+                  {shownMessage}
+                  {typedLen < state.message.length && <span className="cursor-block">▌</span>}
+                </span>
+              </div>
+            )}
+
+            {isVictory && (
+              <div className="victory-banner">
+                <div>
+                  <strong>★ {campaignId === 'prologue' ? 'PROLOG SPLNĚN!' : 'BELEGOST POKOŘEN!'}</strong>{' '}
+                  Dokončeno za <strong>{state.moves}</strong> tahů.
+                </div>
+                <div className="victory-actions">
+                  {campaignId === 'prologue' && (
+                    <button type="button" className="victory-btn" onClick={() => switchCampaign('belegost')}>
+                      Pokračovat do Belegostu (1989) →
+                    </button>
+                  )}
+                  <button type="button" className="victory-btn secondary" onClick={handleRestart}>
+                    Hrát znovu
+                  </button>
+                </div>
+              </div>
+            )}
+          </article>
+
+          <section className="panel terminal-panel">
+            <form className="cmd-form" onSubmit={handleSubmit}>
+              <label htmlFor="cmd-input" className="cmd-prompt" aria-label="Textový příkaz">
+                &gt;
+              </label>
+              <input
+                ref={inputRef}
+                id="cmd-input"
+                type="text"
+                className="cmd-input"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleInputKeyDown}
+                placeholder="Pro puristy: napiš český příkaz (např. prozkoumej bránu, jdi na západ, ulož 1, pomoc)..."
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {suggestions.length > 0 && (
+                <div className="inline-suggest">
+                  {suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="suggest-chip"
+                      onClick={() => {
+                        runCommandText(s)
+                      }}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="submit" className="cmd-send">
+                Enter
+              </button>
+              <button
+                type="button"
+                className={`cmd-log-btn ${showLog ? 'active' : ''}`}
+                onClick={() => setShowLog((v) => !v)}
+                title="Zobrazit deník tahů"
+              >
+                Deník ({log.length})
+              </button>
+            </form>
+
+            {showLog && (
+              <div className="log-drawer">
+                {log.length === 0 ? (
+                  <div className="log-empty">Zatím jsi neprovedl žádný tah.</div>
+                ) : (
+                  [...log].reverse().map((entry) => (
+                    <div key={entry.id} className={`log-item ${entry.kind ?? 'info'}`}>
+                      <span className="log-cmd">&gt; {entry.prompt}</span>
+                      <span className="log-msg">{entry.text}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </section>
         </div>
 
-        <article className="panel story-panel">
-          <p className="room-desc">
-            {descParts.map((part, i) =>
-              part.type === 'text' ? (
-                <span key={i}>{part.value}</span>
-              ) : (
-                <button
-                  key={i}
-                  type="button"
-                  className={`inline-thing ${ring?.id === part.id && ring.source === 'inline' ? 'selected' : ''}`}
-                  onClick={() => handleTargetLeftClick(part.id, 'inline')}
-                  onContextMenu={(e) => {
-                    e.preventDefault()
-                    handleTargetRightClick(part.id)
-                  }}
-                >
-                  {part.label}
-                </button>
-              ),
-            )}
-          </p>
+        <aside className="side-col">
+          <Minimap
+            campaign={campaign}
+            state={state}
+            onTravelPath={(path) => {
+              travelAlong(path.length ? path : findPath(campaign, state.room, state.room))
+            }}
+          />
 
-          {ring && ring.source === 'inline' && (
-            <div className="inline-menu">
-              <span className="inline-menu-title">{campaign.objectName(ring.id)}:</span>
-              {campaign.logicalActions(state, ring.id).map((opt) => (
-                <button
-                  key={opt.verb}
-                  type="button"
-                  className="mini-btn"
-                  onClick={() => dispatch({ verb: opt.verb, id: ring.id })}
-                >
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
-              <button type="button" className="mini-btn ghost" onClick={() => setRing(null)}>
-                ×
-              </button>
-            </div>
-          )}
-
-          {state.message && (
-            <div
-              className={`response-box ${isVictory ? 'is-win' : ''}`}
-              onClick={() => setTypedLen(state.message.length)}
-              title="Kliknutím zobrazíš celý text okamžitě"
-            >
-              <span className="response-caret">▸</span>
-              <span>
-                {shownMessage}
-                {typedLen < state.message.length && <span className="cursor-block">▌</span>}
-              </span>
-            </div>
-          )}
-
-          {isVictory && (
-            <div className="victory-banner">
-              <div>
-                <strong>★ {campaignId === 'prologue' ? 'PROLOG SPLNĚN!' : 'BELEGOST POKOŘEN!'}</strong>{' '}
-                Dokončeno za <strong>{state.moves}</strong> tahů.
-              </div>
-              <div className="victory-actions">
-                {campaignId === 'prologue' && (
-                  <button type="button" className="victory-btn" onClick={() => switchCampaign('belegost')}>
-                    Pokračovat do Belegostu (1989) →
-                  </button>
-                )}
-                <button type="button" className="victory-btn secondary" onClick={handleRestart}>
-                  Hrát znovu
-                </button>
-              </div>
-            </div>
-          )}
-        </article>
-
-        <section className="dock-row">
           <div className="panel inv-panel">
             <div className="panel-head">
               <span>BATOH ({state.items.length})</span>
               <span className="panel-meta">
-                {heldItem ? `držíš: ${campaign.objectName(heldItem)}` : 'klikni / přetáhni • pravé: prozkoumat'}
+                {heldItem ? `držíš: ${campaign.objectName(heldItem)}` : 'ťukni pro výběr • na cíl použiješ'}
               </span>
             </div>
+            {heldItem && (
+              <div className="held-bar" role="region" aria-label="Akce pro vybraný předmět">
+                <div className="held-bar-info">
+                  {campaign.icon(heldItem) && (
+                    <img src={campaign.icon(heldItem)!} alt="" className="held-bar-icon" width={22} height={22} />
+                  )}
+                  <span>
+                    <strong>{campaign.objectName(heldItem)}</strong> — ťukni na cíl nebo vyber akci:
+                  </span>
+                </div>
+                <div className="held-bar-actions">
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() => dispatch({ verb: 'look', id: heldItem })}
+                  >
+                    👁 Prozkoumat
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() => dispatch({ verb: 'use', id: heldItem })}
+                  >
+                    ✋ Použít
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn ghost"
+                    onClick={() => {
+                      setHeldItem(null)
+                      sfx('click', sound)
+                    }}
+                  >
+                    ✕ Odložit
+                  </button>
+                </div>
+              </div>
+            )}
             {state.items.length === 0 ? (
               <div className="inv-empty">Batoh je zatím prázdný — zkus prozkoumat okolí!</div>
             ) : (
@@ -887,78 +997,7 @@ export function App() {
               </div>
             )}
           </div>
-
-          <Minimap
-            campaign={campaign}
-            state={state}
-            onTravelPath={(path) => {
-              // If path wasn't computed, compute as fallback
-              travelAlong(path.length ? path : findPath(campaign, state.room, state.room))
-            }}
-          />
-        </section>
-
-        <section className="panel terminal-panel">
-          <form className="cmd-form" onSubmit={handleSubmit}>
-            <label htmlFor="cmd-input" className="cmd-prompt" aria-label="Textový příkaz">
-              &gt;
-            </label>
-            <input
-              ref={inputRef}
-              id="cmd-input"
-              type="text"
-              className="cmd-input"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleInputKeyDown}
-              placeholder="Pro puristy: napiš český příkaz (např. prozkoumej trávu, jdi na západ, pomoc)..."
-              autoComplete="off"
-              spellCheck={false}
-            />
-            {suggestions.length > 0 && (
-              <div className="inline-suggest">
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="suggest-chip"
-                    onClick={() => {
-                      runCommandText(s)
-                    }}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            <button type="submit" className="cmd-send">
-              Enter
-            </button>
-            <button
-              type="button"
-              className={`cmd-log-btn ${showLog ? 'active' : ''}`}
-              onClick={() => setShowLog((v) => !v)}
-              title="Zobrazit deník tahů"
-            >
-              Deník ({log.length})
-            </button>
-          </form>
-
-          {showLog && (
-            <div className="log-drawer">
-              {log.length === 0 ? (
-                <div className="log-empty">Zatím jsi neprovedl žádný tah.</div>
-              ) : (
-                [...log].reverse().map((entry) => (
-                  <div key={entry.id} className={`log-item ${entry.kind ?? 'info'}`}>
-                    <span className="log-cmd">&gt; {entry.prompt}</span>
-                    <span className="log-msg">{entry.text}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </section>
+        </aside>
       </main>
 
       <input

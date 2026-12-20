@@ -57,8 +57,8 @@ export const CAMPAIGN_STORAGE_KEYS: Record<
   { auto: string; manual: string; filePrefix: string; title: string }
 > = {
   prologue: {
-    auto: 'belegost-nocni-smena-v1',
-    manual: 'belegost-nocni-smena-slots-v1',
+    auto: 'belegost-nocni-smena-v2',
+    manual: 'belegost-nocni-smena-slots-v2',
     filePrefix: 'belegost-prolog',
     title: 'Prolog: Noční směna',
   },
@@ -103,6 +103,8 @@ export function startStateFor(campaignId: SaveCampaignId): PWorld.State | BWorld
       ...PWorld.start,
       items: [...PWorld.start.items],
       seen: [...PWorld.start.seen],
+      taken: [...PWorld.start.taken],
+      flags: { ...PWorld.defaultPrologueFlags },
     }
   }
   return {
@@ -127,10 +129,22 @@ export function sanitizeState(campaignId: SaveCampaignId, raw: unknown): PWorld.
       ? obj.seen.filter((r): r is PWorld.Room => typeof r === 'string' && r in PWorld.rooms)
       : []
     const seen = seenRaw.includes(room) ? seenRaw : [...seenRaw, room]
+    const taken = Array.isArray(obj.taken)
+      ? obj.taken.filter((i): i is PWorld.Thing => typeof i === 'string' && i in PWorld.objects)
+      : [...items]
     const moves = typeof obj.moves === 'number' && Number.isFinite(obj.moves) && obj.moves >= 0 ? Math.floor(obj.moves) : 0
     const open = typeof obj.open === 'boolean' ? obj.open : false
     const message = typeof obj.message === 'string' ? obj.message : ''
-    return { room, items, seen, open, moves, message }
+    const flags: PWorld.PrologueFlags = { ...PWorld.defaultPrologueFlags }
+    if (obj.flags && typeof obj.flags === 'object') {
+      const rawFlags = obj.flags as Record<string, unknown>
+      for (const key of Object.keys(PWorld.defaultPrologueFlags) as (keyof PWorld.PrologueFlags)[]) {
+        if (typeof rawFlags[key] === 'boolean') {
+          flags[key] = rawFlags[key] as boolean
+        }
+      }
+    }
+    return { room, items, seen, taken, open, flags, moves, message }
   }
 
   if (typeof obj.room !== 'string' || !(obj.room in BWorld.rooms)) return null

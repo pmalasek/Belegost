@@ -73,22 +73,25 @@ test('manual save slots store, load, overwrite, and delete per campaign independ
 
 test('export and import JSON round-trip preserves full campaign state and rejects corrupted files', () => {
   let pState = prologueStart
-  pState = prologueAct(pState, prologueParse(pState, 'jdi na západ'))
-  pState = prologueAct(pState, prologueParse(pState, 'nakrm kohouta'))
+  pState = prologueAct(pState, prologueParse(pState, 'jdi na východ'))
+  pState = prologueAct(pState, prologueParse(pState, 'jdi na východ'))
+  pState = prologueAct(pState, prologueParse(pState, 'přeřízni kolo mečem'))
+  pState = prologueAct(pState, prologueParse(pState, 'semel chléb'))
 
   const exported = createExportJson(
     'prologue',
-    { state: pState, undo: [prologueStart], log: [{ id: 1, prompt: 'nakrm kohouta', text: 'Kohout', kind: 'win' }] },
-    'Mám kohouta',
+    { state: pState, undo: [prologueStart], log: [{ id: 1, prompt: 'semel chléb', text: 'Drobky', kind: 'win' }] },
+    'Mám drobky',
   )
-  assert.match(exported.filename, /^belegost-prolog-tahy-2-\d{4}-\d{2}-\d{2}\.json$/)
+  assert.match(exported.filename, /^belegost-prolog-tahy-4-\d{4}-\d{2}-\d{2}\.json$/)
 
   const imported = parseImportJson(exported.content)
   assert.equal(imported.ok, true)
   assert.equal(imported.campaignId, 'prologue')
-  assert.equal(imported.label, 'Mám kohouta')
-  assert.equal(imported.data.state.room, 'well')
-  assert.deepEqual(imported.data.state.items, ['sword', 'rooster', 'potion'])
+  assert.equal(imported.label, 'Mám drobky')
+  assert.equal(imported.data.state.room, 'mill')
+  assert.deepEqual(imported.data.state.items, ['sword', 'crumbs'])
+  assert.equal(imported.data.state.flags.millFixed, true)
   assert.equal(imported.data.undo.length, 1)
   assert.equal(imported.data.log.length, 1)
 

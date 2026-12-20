@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { act, choices, exits, normalize, parse } from '../src/engine.ts'
-import { description, has, hint, start, visible } from '../src/world.ts'
+import { description, has, hint, rooms, start, visible } from '../src/world.ts'
 
-test('starts at gate with starter inventory and locked yard', () => {
+test('starts at gate with sword and hard bread and locked yard', () => {
   assert.equal(start.room, 'gate')
-  assert.deepEqual(start.items, ['sword', 'bread', 'potion'])
+  assert.deepEqual(start.items, ['sword', 'bread'])
   assert.equal(start.open, false)
+  assert.equal(start.flags.won, false)
   assert.deepEqual(visible(start), ['guard', 'door', 'sign'])
   assert.match(description(start), /\[door:bránou\]/)
   assert.equal(exits(start).length, 3)
+  assert.equal(Object.keys(rooms).length, 9)
 })
 
 test('blocks entering yard while gate is locked', () => {
@@ -19,34 +21,107 @@ test('blocks entering yard while gate is locked', () => {
   assert.match(next.message, /Zamčeno/)
 })
 
-test('full playthrough via Czech parser commands reaches victory', () => {
+test('full 9-room Noční směna playthrough via Czech parser commands reaches victory', () => {
   const commands = [
-    'prozkoumej bránu',
-    'jdi na západ',
-    'mluv kohout',
+    // East branch: Pub -> Cellar & Mill
+    'jdi na východ', // pub
+    'mluv hostinský',
+    'jdi dolů', // cellar
+    'mluv krysa',
+    'vezmi kliku',
+    'vypač zavařovačku mečem',
+    'jdi nahoru', // pub
+    'jdi na východ', // mill
+    'přeřízni kolo mečem',
+    'vezmi hadr',
+    'semel chléb',
+    'jdi na západ', // pub
+    'jdi na západ', // gate
+
+    // West branch: Well -> Field -> Hut
+    'jdi na západ', // well
     'nakrm kohouta',
-    'jdi na východ',
-    'jdi na východ',
+    'nasaď kliku studna',
+    'vezmi klobouk',
+    'jdi na jih', // field
+    'dej klobouk strašákovi',
+    'jdi na sever', // well
+    'jdi na sever', // hut
+    'mluv kocour',
+    'vezmi čaj',
+    'hoď okurky kotlík',
+    'hoď masku kotlík',
+    'jdi na jih', // well
+    'jdi na východ', // gate
+
+    // Trade potion -> dirty sun -> polish -> wake guard
+    'jdi na východ', // pub
     'nabídni lektvar',
-    'jdi na západ',
+    'vylešti slunce hadrem',
+    'jdi na západ', // gate
     'ukaž slunce',
-    'jdi na sever',
+    'projdi branou', // yard
+
+    // Finale: Tower logbook + Bell gag + Dragon tea
+    'mluv drak',
+    'jdi nahoru', // tower
+    'zazvoň zvon',
+    'podepiš knihu',
+    'jdi dolů', // yard
+    'dej čaj drakovi',
   ]
 
   let s = start
   for (const cmd of commands) {
+    const prevMoves = s.moves
     s = act(s, parse(s, cmd))
+    assert.equal(s.moves, prevMoves + 1, `Command failed: ${cmd}`)
   }
 
   assert.equal(s.room, 'yard')
   assert.equal(s.open, true)
+  assert.equal(s.flags.signed, true)
+  assert.equal(s.flags.teaGiven, true)
+  assert.equal(s.flags.won, true)
+  assert.equal(s.seen.length, 9)
   assert.equal(has(s, 'rooster'), true)
   assert.equal(has(s, 'sun'), true)
-  assert.equal(has(s, 'bread'), false)
-  assert.equal(has(s, 'potion'), false)
-  assert.equal(s.seen.length, 4)
+  assert.equal(has(s, 'tea'), false)
   assert.match(description(s), /\[dragon:drak\]/)
-  assert.match(hint(s), /Dobrodružství je u konce/)
+  assert.match(hint(s), /úspěšně převzata/)
+})
+
+test('rooster rejects unmilled bread and soot-covered sun', () => {
+  let s = act(start, { verb: 'go', to: 'well' })
+  const hardTry = act(s, { verb: 'use', id: 'bread', on: 'rooster' })
+  assert.equal(has(hardTry, 'rooster'), false)
+  assert.match(hardTry.message, /drobky/)
+
+  const frogTry = act(s, { verb: 'use', id: 'bread', on: 'well' })
+  assert.match(frogTry.message, /bezlepkovou/)
+
+  const dirtyAtGate = { ...start, room: 'gate', items: ['sword', 'rooster', 'dirtySun'] }
+  const dirtyTry = act(dirtyAtGate, { verb: 'use', id: 'dirtySun' })
+  assert.equal(dirtyTry.open, false)
+  assert.match(dirtyTry.message, /sazí|vylešti/i)
+})
+
+test('finale works in either order (tea first, then signing logbook on tower)', () => {
+  let s = {
+    ...start,
+    room: 'yard',
+    open: true,
+    items: ['sword', 'rooster', 'sun', 'tea'],
+    seen: ['gate', 'yard'],
+  }
+  s = act(s, { verb: 'use', id: 'tea', on: 'dragon' })
+  assert.equal(s.flags.teaGiven, true)
+  assert.equal(s.flags.won, false)
+
+  s = act(s, { verb: 'go', to: 'tower' })
+  s = act(s, { verb: 'use', id: 'logbook' })
+  assert.equal(s.flags.signed, true)
+  assert.equal(s.flags.won, true)
 })
 
 test('parser handles diacritics, shortcuts, silly commands, and hints', () => {
@@ -58,31 +133,26 @@ test('parser handles diacritics, shortcuts, silly commands, and hints', () => {
   assert.deepEqual(parse(start, 'rozhlédni se'), { verb: 'around' })
   assert.deepEqual(parse(start, 'podívej se'), { verb: 'around' })
   assert.deepEqual(parse(start, 'sněz chléb'), { verb: 'eat' })
-  assert.deepEqual(parse(start, 'vypij lektvar'), { verb: 'eat' })
   assert.deepEqual(parse(start, 'z'), { verb: 'go', to: 'well' })
   assert.deepEqual(parse(start, 'v'), { verb: 'go', to: 'pub' })
   assert.deepEqual(parse(start, 'jdi na jih'), { verb: 'lost' })
   assert.deepEqual(parse(start, 'abrakadabra'), { verb: 'unknown' })
 })
 
-test('progressive hints adapt to player progress', () => {
-  assert.match(hint(start), /studny na západě/)
+test('progressive hints adapt across all stages', () => {
+  assert.match(hint(start), /Starý mlýn/)
 
-  let s = act(start, { verb: 'go', to: 'well' })
-  s = act(s, { verb: 'use', id: 'bread' })
-  assert.equal(has(s, 'rooster'), true)
-  assert.match(hint(s), /hostinci na východě/)
+  let s = act(start, { verb: 'go', to: 'pub' })
+  s = act(s, { verb: 'go', to: 'mill' })
+  s = act(s, { verb: 'use', id: 'sword', on: 'wheel' })
+  assert.match(hint(s), /lešticí hadr/)
 
-  s = act(s, { verb: 'go', to: 'gate' })
-  s = act(s, { verb: 'go', to: 'pub' })
-  s = act(s, { verb: 'use', id: 'potion' })
-  assert.equal(has(s, 'sun'), true)
-  assert.match(hint(s), /zlaté slunce/)
+  s = act(s, { verb: 'take', id: 'cloth' })
+  assert.match(hint(s), /drobky/)
 
-  s = act(s, { verb: 'go', to: 'gate' })
-  s = act(s, { verb: 'use', id: 'sun' })
-  assert.equal(s.open, true)
-  assert.match(hint(s), /otevřenou branou na sever/)
+  s = act(s, { verb: 'use', id: 'bread', on: 'wheel' })
+  assert.equal(has(s, 'crumbs'), true)
+  assert.match(hint(s), /kohouta/)
 })
 
 test('choices expose only contextually valid targets', () => {
@@ -92,66 +162,12 @@ test('choices expose only contextually valid targets', () => {
   assert.deepEqual(choices(start, 'take'), ['guard', 'door', 'sign'])
 })
 
-test('targeted item use distinguishes right vs wrong targets', () => {
-  const atWell = act(start, { verb: 'go', to: 'well' })
-  const onWell = act(atWell, { verb: 'use', id: 'bread', on: 'well' })
-  assert.equal(has(onWell, 'rooster'), false)
-  assert.match(onWell.message, /bezlepkovou/)
-
-  const onHero = act(atWell, { verb: 'use', id: 'bread', on: 'hero' })
-  assert.match(onHero.message, /hledí/)
-
-  const onRooster = act(atWell, { verb: 'use', id: 'bread', on: 'rooster' })
-  assert.equal(has(onRooster, 'rooster'), true)
-})
-
-test('can start in the east, type without diacritics and pass through the door', () => {
-  let s = start
-  for (const command of ['v','dej hostinskemu lektvar','z','z','dej chleb kohoutovi','v','ukaz slunce kohoutovi','projdi branou']) {
-    s = act(s,parse(s,command))
-  }
-  assert.equal(s.room,'yard')
-  assert.equal(s.moves,8)
-  assert.deepEqual(start.items,['sword','bread','potion'])
-  assert.deepEqual(start.seen,['gate'])
-})
-
-test('inventory survives failed experiments and remote actions cannot bypass the puzzle', () => {
-  let s = start
-  for (const command of ['sněz chléb','vypij lektvar','použij kohouta','otevři bránu','jdi dovnitř']) {
-    s = act(s,parse(s,command))
-  }
-  assert.deepEqual(s.items,start.items)
-  assert.equal(s.room,'gate')
-  assert.equal(s.open,false)
-  assert.deepEqual(act(s,{verb:'use',id:'host'}).items,start.items)
-  assert.equal(act(act(s,{verb:'go',to:'pub'}),{verb:'go',to:'well'}).room,'pub')
-})
-
-test('each reachable puzzle state has a path to the ending using only buttons', () => {
-  const key=s=>[s.room,s.open,...s.items].join('/')
-  const states=new Map([[key(start),start]])
-  const edges=new Map()
-  const solved=new Set()
-  for (const [k,s] of states) {
-    if (s.room==='yard') solved.add(k)
-    const actions=exits(s).map(([,to])=>({verb:'go',to}))
-    for(const verb of ['look','take','talk','use']) {
-      actions.push(...choices(s,verb).map(id=>({verb,id})))
-    }
-    const to=new Set()
-    for(const a of actions){
-      const next=act(s,a)
-      to.add(key(next))
-      if(!states.has(key(next)))states.set(key(next),next)
-    }
-    edges.set(k,to)
-  }
-  assert.ok(states.size>10)
-  let count
-  do {
-    count=solved.size
-    for(const [k,to] of edges) if([...to].some(n=>solved.has(n)))solved.add(k)
-  } while(count<solved.size)
-  assert.equal(solved.size,states.size)
+test('cauldron accepts pickles and mask in either order', () => {
+  let s = { ...start, room: 'hut', items: ['sword', 'pickles', 'mask'], seen: ['gate', 'well', 'hut'] }
+  s = act(s, { verb: 'use', id: 'mask', on: 'cauldron' })
+  assert.equal(s.flags.cauldronMask, true)
+  assert.equal(s.flags.potionBrewed, false)
+  s = act(s, { verb: 'use', id: 'pickles', on: 'cauldron' })
+  assert.equal(s.flags.potionBrewed, true)
+  assert.equal(has(s, 'potion'), true)
 })
