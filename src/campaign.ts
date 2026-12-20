@@ -52,12 +52,21 @@ export type GenericAction =
   | { verb: 'look' | 'talk' | 'take'; id: string }
   | { verb: 'hint' | 'around' | 'inventory' | 'unknown' | 'absent' | 'lost' | 'eat' | 'wait' }
 
+export type CampaignIntro = {
+  eyebrow: string
+  title: string
+  paragraphs: string[]
+  goal: string
+  cta: string
+}
+
 export type Campaign<S extends GenericState = GenericState> = {
   id: CampaignId
   title: string
   subtitle: string
   storageKey: string
   bootTitle: string
+  intro: CampaignIntro
   mapSize: [number, number]
   layers: { id: string; label: string }[]
   start: S
@@ -111,6 +120,16 @@ export const prologueCampaign: Campaign<PWorld.State> = {
   subtitle: '9 lokací • rozšířený prolog',
   storageKey: 'belegost-nocni-smena-v2',
   bootTitle: 'Bytes: NOČNÍ SMĚNA',
+  intro: {
+    eyebrow: 'KAPITOLA I • PROLOG',
+    title: 'NOČNÍ SMĚNA',
+    paragraphs: [
+      'V rodině se vypráví, že meč po pradědovi skosil tři obry. Podle rýh na čepeli spíš tři bochníky tvrdého chleba. Přilbu máš po dědovi, plášť po babičce — a ode dneška i platnou pracovní smlouvu na noční hlídku na hradě.',
+      'Stačilo by projít hlavní branou a vystřídat místního draka, který už sto let čeká na školení. Má to ale háček: brána je zamčená a strážný spokojeně chrápe pod ochranou odborů s předpisem, že vstane až při prvním zakokrhání kohouta za svítání.',
+    ],
+    goal: 'Prozkoumej podhradí, přechytrač strážného falešným svítáním, dostaň se na hrad a řádně převezmi noční směnu.',
+    cta: 'Zahájit noční směnu ▶',
+  },
   mapSize: [222, 132],
   layers: [{ id: 'main', label: 'Podhradí' }],
   start: PWorld.start,
@@ -359,6 +378,16 @@ export const belegostCampaign: Campaign<BWorld.State> = {
   subtitle: 'Rozsáhlý scénář • 45 lokací',
   storageKey: 'belegost-1989-full-v3',
   bootTitle: 'Bytes: BELEGOST 1989',
+  intro: {
+    eyebrow: 'KAPITOLA II • POCTA KLASICE Z ROKU 1989',
+    title: 'BELEGOST',
+    paragraphs: [
+      'Starobylé trpasličí město Belegost pod štíty Ered Luin padlo. Jeho chodby obsadili skřeti, důlní štoly ovládla neúprosná byrokracie s kulatými razítky a hluboko v podzemí spočívá bájný drahokam Alqualamír — společně s kompletním osazenstvem předchozích dvaadvaceti výprav.',
+      'Vyrážíš sám, s prázdnýma rukama a zdravou dávkou tvrdohlavosti. Čekají tě čtyři vrstvy světa: Podhůří, Horní město, Důlní štoly a temné Hlubiny Belegostu.',
+    ],
+    goal: 'Pronikni do útrob hory, získej legendární Alqualamír a najdi cestu živý zpět na povrch.',
+    cta: 'Vyrazit do Belegostu ▶',
+  },
   mapSize: [222, 146],
   layers: [
     { id: 'surface', label: 'Podhůří' },

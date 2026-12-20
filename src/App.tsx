@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { campaigns, type Campaign, type CampaignId, type GenericAction } from './campaign'
 import { normalize } from './engine'
+import { IntroModal } from './IntroModal'
 import { findPath, Minimap } from './Minimap'
 import { SaveModal } from './SaveModal'
 import {
@@ -137,7 +138,8 @@ export function App() {
   const [entryFrom, setEntryFrom] = useState<string | null>(null)
   const [crt, setCrt] = useState<boolean>(initialPrefs.crt)
   const [sound, setSound] = useState<boolean>(initialPrefs.sound)
-  const [booting, setBooting] = useState<boolean>(() => slot.state.moves === 0)
+  const [booting, setBooting] = useState<boolean>(false)
+  const [showIntro, setShowIntro] = useState<boolean>(() => slot.state.moves === 0)
 
   const [heldItem, setHeldItem] = useState<string | null>(null)
   const [ring, setRing] = useState<ActionRing | null>(null)
@@ -199,6 +201,10 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (showIntro) {
+          setShowIntro(false)
+          return
+        }
         if (showSaves) {
           setShowSaves(false)
           return
@@ -210,7 +216,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [booting, showSaves])
+  }, [booting, showIntro, showSaves])
 
   function triggerGag(kind: GagKind | null, ms = 2200) {
     if (!kind) return
@@ -224,7 +230,7 @@ export function App() {
     setGag(null)
     setEntryFrom(null)
     setCampaignId(nextId)
-    if (slots[nextId].state.moves === 0) setBooting(true)
+    setShowIntro(slots[nextId].state.moves === 0)
     sfx('click', sound)
   }
 
@@ -316,7 +322,7 @@ export function App() {
     setRing(null)
     setHeldItem(null)
     setGag(null)
-    setBooting(true)
+    setShowIntro(true)
     sfx('load', sound)
     updateSlot((curr) => ({
       state: campaign.start,
@@ -412,6 +418,7 @@ export function App() {
     setHeldItem(null)
     setGag(null)
     setBooting(false)
+    setShowIntro(false)
     setShowSaves(false)
     setSaveNotice(null)
     setSlots((all) => ({
@@ -661,6 +668,17 @@ export function App() {
             title="Vrátit se o tah zpět"
           >
             ↶ Zpět
+          </button>
+          <button
+            type="button"
+            className="tool-btn"
+            onClick={() => {
+              setShowIntro(true)
+              sfx('click', sound)
+            }}
+            title="Zobrazit úvodní příběh této kapitoly"
+          >
+            Úvod
           </button>
           <button
             type="button"
@@ -1007,6 +1025,17 @@ export function App() {
         style={{ display: 'none' }}
         onChange={handleImportFileChange}
       />
+
+      {showIntro && (
+        <IntroModal
+          campaign={campaign}
+          isFreshStart={state.moves === 0}
+          onClose={() => {
+            setShowIntro(false)
+            sfx(state.moves === 0 ? 'load' : 'click', sound)
+          }}
+        />
+      )}
 
       {showSaves && (
         <SaveModal
